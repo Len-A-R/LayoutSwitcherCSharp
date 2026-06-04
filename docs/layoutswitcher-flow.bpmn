@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  id="Definitions_LayoutSwitcher"
+  targetNamespace="https://layoutswitcher.local/bpmn">
+  <bpmn:process id="Process_LayoutSwitcher" name="Работа LayoutSwitcher" isExecutable="false">
+    <bpmn:startEvent id="StartEvent_App" name="Запуск приложения">
+      <bpmn:outgoing>Flow_Start_SingleInstance</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:exclusiveGateway id="Gateway_SingleInstance" name="Экземпляр уже запущен?">
+      <bpmn:incoming>Flow_Start_SingleInstance</bpmn:incoming>
+      <bpmn:outgoing>Flow_SingleInstance_AlreadyRunning</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SingleInstance_Startup</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:endEvent id="EndEvent_AlreadyRunning" name="Выход без запуска">
+      <bpmn:incoming>Flow_SingleInstance_AlreadyRunning</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:task id="Task_LoadSettings" name="Создать логгер и загрузить настройки">
+      <bpmn:incoming>Flow_SingleInstance_Startup</bpmn:incoming>
+      <bpmn:outgoing>Flow_LoadSettings_InstallExtension</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_InstallVsCodeExtension" name="Скопировать VSCode extension в профиль пользователя">
+      <bpmn:incoming>Flow_LoadSettings_InstallExtension</bpmn:incoming>
+      <bpmn:outgoing>Flow_InstallExtension_DisableStickyKeys</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_DisableStickyKeysPrompt" name="Отключить prompt Sticky Keys">
+      <bpmn:incoming>Flow_InstallExtension_DisableStickyKeys</bpmn:incoming>
+      <bpmn:outgoing>Flow_DisableStickyKeys_StartHooks</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_StartHooksTray" name="Запустить hooks и tray-меню">
+      <bpmn:incoming>Flow_DisableStickyKeys_StartHooks</bpmn:incoming>
+      <bpmn:outgoing>Flow_StartHooks_WaitEvents</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_WaitEvents" name="Ожидать ввод, hotkey, мышь или выход">
+      <bpmn:incoming>Flow_StartHooks_WaitEvents</bpmn:incoming>
+      <bpmn:incoming>Flow_UpdateInput_WaitEvents</bpmn:incoming>
+      <bpmn:incoming>Flow_Invalidate_WaitEvents</bpmn:incoming>
+      <bpmn:incoming>Flow_ResetTracker_WaitEvents</bpmn:incoming>
+      <bpmn:incoming>Flow_UpdateTracker_WaitEvents</bpmn:incoming>
+      <bpmn:incoming>Flow_DoNothing_WaitEvents</bpmn:incoming>
+      <bpmn:outgoing>Flow_WaitEvents_EventType</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_EventType" name="Тип события?">
+      <bpmn:incoming>Flow_WaitEvents_EventType</bpmn:incoming>
+      <bpmn:outgoing>Flow_Event_Input</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Event_CursorOrFocus</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Event_Hotkey</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Event_Exit</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_UpdateLastWord" name="Обновить буфер последнего слова">
+      <bpmn:incoming>Flow_Event_Input</bpmn:incoming>
+      <bpmn:outgoing>Flow_UpdateInput_WaitEvents</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_InvalidateTracker" name="Инвалидировать буфер последнего слова">
+      <bpmn:incoming>Flow_Event_CursorOrFocus</bpmn:incoming>
+      <bpmn:outgoing>Flow_Invalidate_WaitEvents</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_LockOperation" name="Взять operation lock">
+      <bpmn:incoming>Flow_Event_Hotkey</bpmn:incoming>
+      <bpmn:outgoing>Flow_LockOperation_VsCodeGateway</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_VsCodeForeground" name="Активен VSCode/Cursor?">
+      <bpmn:incoming>Flow_LockOperation_VsCodeGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_VsCode_SendBridge</bpmn:outgoing>
+      <bpmn:outgoing>Flow_VsCode_UiaGateway</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_SendVsCodeBridge" name="Отправить действие в VSCode bridge">
+      <bpmn:incoming>Flow_VsCode_SendBridge</bpmn:incoming>
+      <bpmn:outgoing>Flow_SendBridge_BridgeSuccess</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_BridgeSuccess" name="Bridge заменил выделение?">
+      <bpmn:incoming>Flow_SendBridge_BridgeSuccess</bpmn:incoming>
+      <bpmn:outgoing>Flow_BridgeSuccess_SwitchLayout</bpmn:outgoing>
+      <bpmn:outgoing>Flow_BridgeFail_UiaGateway</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_SwitchLayout" name="Переключить раскладку на результат">
+      <bpmn:incoming>Flow_BridgeSuccess_SwitchLayout</bpmn:incoming>
+      <bpmn:outgoing>Flow_SwitchLayout_ResetTracker</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_ResetTracker" name="Сбросить буфер после замены выделения">
+      <bpmn:incoming>Flow_SwitchLayout_ResetTracker</bpmn:incoming>
+      <bpmn:incoming>Flow_TypeSelection_ResetTracker</bpmn:incoming>
+      <bpmn:outgoing>Flow_ResetTracker_WaitEvents</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_UiaSelection" name="UI Automation видит выделение?">
+      <bpmn:incoming>Flow_VsCode_UiaGateway</bpmn:incoming>
+      <bpmn:incoming>Flow_BridgeFail_UiaGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_UiaSelection_Transform</bpmn:outgoing>
+      <bpmn:outgoing>Flow_UiaSelection_LastWord</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_TransformUiaSelection" name="Преобразовать выделенный текст">
+      <bpmn:incoming>Flow_UiaSelection_Transform</bpmn:incoming>
+      <bpmn:outgoing>Flow_Transform_TypeSelection</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_TypeSelection" name="Переключить раскладку и напечатать замену">
+      <bpmn:incoming>Flow_Transform_TypeSelection</bpmn:incoming>
+      <bpmn:outgoing>Flow_TypeSelection_ResetTracker</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_LastWord" name="Есть отслеженное последнее слово?">
+      <bpmn:incoming>Flow_UiaSelection_LastWord</bpmn:incoming>
+      <bpmn:outgoing>Flow_LastWord_Select</bpmn:outgoing>
+      <bpmn:outgoing>Flow_LastWord_DoNothing</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_SelectLastWord" name="Выделить предыдущее слово Shift+Left">
+      <bpmn:incoming>Flow_LastWord_Select</bpmn:incoming>
+      <bpmn:outgoing>Flow_SelectLastWord_Replay</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_ReplayOrType" name="Replay физических клавиш или прямой ввод">
+      <bpmn:incoming>Flow_SelectLastWord_Replay</bpmn:incoming>
+      <bpmn:outgoing>Flow_Replay_UpdateTracker</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_UpdateTrackerAfterReplace" name="Запомнить исправленное слово">
+      <bpmn:incoming>Flow_Replay_UpdateTracker</bpmn:incoming>
+      <bpmn:outgoing>Flow_UpdateTracker_WaitEvents</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_DoNothing" name="Ничего не менять, clipboard не трогать">
+      <bpmn:incoming>Flow_LastWord_DoNothing</bpmn:incoming>
+      <bpmn:outgoing>Flow_DoNothing_WaitEvents</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_DisposeRestore" name="Снять hooks и восстановить Sticky Keys">
+      <bpmn:incoming>Flow_Event_Exit</bpmn:incoming>
+      <bpmn:outgoing>Flow_Dispose_End</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:endEvent id="EndEvent_Exit" name="Завершение">
+      <bpmn:incoming>Flow_Dispose_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_Start_SingleInstance" sourceRef="StartEvent_App" targetRef="Gateway_SingleInstance" />
+    <bpmn:sequenceFlow id="Flow_SingleInstance_AlreadyRunning" name="да" sourceRef="Gateway_SingleInstance" targetRef="EndEvent_AlreadyRunning" />
+    <bpmn:sequenceFlow id="Flow_SingleInstance_Startup" name="нет" sourceRef="Gateway_SingleInstance" targetRef="Task_LoadSettings" />
+    <bpmn:sequenceFlow id="Flow_LoadSettings_InstallExtension" sourceRef="Task_LoadSettings" targetRef="Task_InstallVsCodeExtension" />
+    <bpmn:sequenceFlow id="Flow_InstallExtension_DisableStickyKeys" sourceRef="Task_InstallVsCodeExtension" targetRef="Task_DisableStickyKeysPrompt" />
+    <bpmn:sequenceFlow id="Flow_DisableStickyKeys_StartHooks" sourceRef="Task_DisableStickyKeysPrompt" targetRef="Task_StartHooksTray" />
+    <bpmn:sequenceFlow id="Flow_StartHooks_WaitEvents" sourceRef="Task_StartHooksTray" targetRef="Task_WaitEvents" />
+    <bpmn:sequenceFlow id="Flow_WaitEvents_EventType" sourceRef="Task_WaitEvents" targetRef="Gateway_EventType" />
+    <bpmn:sequenceFlow id="Flow_Event_Input" name="ввод текста" sourceRef="Gateway_EventType" targetRef="Task_UpdateLastWord" />
+    <bpmn:sequenceFlow id="Flow_Event_CursorOrFocus" name="мышь, навигация, фокус" sourceRef="Gateway_EventType" targetRef="Task_InvalidateTracker" />
+    <bpmn:sequenceFlow id="Flow_Event_Hotkey" name="hotkey" sourceRef="Gateway_EventType" targetRef="Task_LockOperation" />
+    <bpmn:sequenceFlow id="Flow_Event_Exit" name="выход" sourceRef="Gateway_EventType" targetRef="Task_DisposeRestore" />
+    <bpmn:sequenceFlow id="Flow_UpdateInput_WaitEvents" sourceRef="Task_UpdateLastWord" targetRef="Task_WaitEvents" />
+    <bpmn:sequenceFlow id="Flow_Invalidate_WaitEvents" sourceRef="Task_InvalidateTracker" targetRef="Task_WaitEvents" />
+    <bpmn:sequenceFlow id="Flow_LockOperation_VsCodeGateway" sourceRef="Task_LockOperation" targetRef="Gateway_VsCodeForeground" />
+    <bpmn:sequenceFlow id="Flow_VsCode_SendBridge" name="да" sourceRef="Gateway_VsCodeForeground" targetRef="Task_SendVsCodeBridge" />
+    <bpmn:sequenceFlow id="Flow_VsCode_UiaGateway" name="нет" sourceRef="Gateway_VsCodeForeground" targetRef="Gateway_UiaSelection" />
+    <bpmn:sequenceFlow id="Flow_SendBridge_BridgeSuccess" sourceRef="Task_SendVsCodeBridge" targetRef="Gateway_BridgeSuccess" />
+    <bpmn:sequenceFlow id="Flow_BridgeSuccess_SwitchLayout" name="да" sourceRef="Gateway_BridgeSuccess" targetRef="Task_SwitchLayout" />
+    <bpmn:sequenceFlow id="Flow_BridgeFail_UiaGateway" name="нет" sourceRef="Gateway_BridgeSuccess" targetRef="Gateway_UiaSelection" />
+    <bpmn:sequenceFlow id="Flow_SwitchLayout_ResetTracker" sourceRef="Task_SwitchLayout" targetRef="Task_ResetTracker" />
+    <bpmn:sequenceFlow id="Flow_ResetTracker_WaitEvents" sourceRef="Task_ResetTracker" targetRef="Task_WaitEvents" />
+    <bpmn:sequenceFlow id="Flow_UiaSelection_Transform" name="да" sourceRef="Gateway_UiaSelection" targetRef="Task_TransformUiaSelection" />
+    <bpmn:sequenceFlow id="Flow_UiaSelection_LastWord" name="нет" sourceRef="Gateway_UiaSelection" targetRef="Gateway_LastWord" />
+    <bpmn:sequenceFlow id="Flow_Transform_TypeSelection" sourceRef="Task_TransformUiaSelection" targetRef="Task_TypeSelection" />
+    <bpmn:sequenceFlow id="Flow_TypeSelection_ResetTracker" sourceRef="Task_TypeSelection" targetRef="Task_ResetTracker" />
+    <bpmn:sequenceFlow id="Flow_LastWord_Select" name="да" sourceRef="Gateway_LastWord" targetRef="Task_SelectLastWord" />
+    <bpmn:sequenceFlow id="Flow_LastWord_DoNothing" name="нет" sourceRef="Gateway_LastWord" targetRef="Task_DoNothing" />
+    <bpmn:sequenceFlow id="Flow_SelectLastWord_Replay" sourceRef="Task_SelectLastWord" targetRef="Task_ReplayOrType" />
+    <bpmn:sequenceFlow id="Flow_Replay_UpdateTracker" sourceRef="Task_ReplayOrType" targetRef="Task_UpdateTrackerAfterReplace" />
+    <bpmn:sequenceFlow id="Flow_UpdateTracker_WaitEvents" sourceRef="Task_UpdateTrackerAfterReplace" targetRef="Task_WaitEvents" />
+    <bpmn:sequenceFlow id="Flow_DoNothing_WaitEvents" sourceRef="Task_DoNothing" targetRef="Task_WaitEvents" />
+    <bpmn:sequenceFlow id="Flow_Dispose_End" sourceRef="Task_DisposeRestore" targetRef="EndEvent_Exit" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_LayoutSwitcher">
+    <bpmndi:BPMNPlane id="BPMNPlane_LayoutSwitcher" bpmnElement="Process_LayoutSwitcher">
+      <bpmndi:BPMNShape id="Shape_StartEvent_App" bpmnElement="StartEvent_App">
+        <dc:Bounds x="80" y="90" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_SingleInstance" bpmnElement="Gateway_SingleInstance" isMarkerVisible="true">
+        <dc:Bounds x="150" y="83" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_AlreadyRunning" bpmnElement="EndEvent_AlreadyRunning">
+        <dc:Bounds x="157" y="210" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_LoadSettings" bpmnElement="Task_LoadSettings">
+        <dc:Bounds x="240" y="73" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_InstallVsCodeExtension" bpmnElement="Task_InstallVsCodeExtension">
+        <dc:Bounds x="410" y="73" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DisableStickyKeysPrompt" bpmnElement="Task_DisableStickyKeysPrompt">
+        <dc:Bounds x="620" y="73" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_StartHooksTray" bpmnElement="Task_StartHooksTray">
+        <dc:Bounds x="830" y="73" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_WaitEvents" bpmnElement="Task_WaitEvents">
+        <dc:Bounds x="1040" y="73" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_EventType" bpmnElement="Gateway_EventType" isMarkerVisible="true">
+        <dc:Bounds x="1220" y="83" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_UpdateLastWord" bpmnElement="Task_UpdateLastWord">
+        <dc:Bounds x="1350" y="210" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_InvalidateTracker" bpmnElement="Task_InvalidateTracker">
+        <dc:Bounds x="1350" y="320" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DisposeRestore" bpmnElement="Task_DisposeRestore">
+        <dc:Bounds x="1350" y="430" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_Exit" bpmnElement="EndEvent_Exit">
+        <dc:Bounds x="1560" y="447" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_LockOperation" bpmnElement="Task_LockOperation">
+        <dc:Bounds x="1350" y="73" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_VsCodeForeground" bpmnElement="Gateway_VsCodeForeground" isMarkerVisible="true">
+        <dc:Bounds x="1540" y="83" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SendVsCodeBridge" bpmnElement="Task_SendVsCodeBridge">
+        <dc:Bounds x="1650" y="73" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_BridgeSuccess" bpmnElement="Gateway_BridgeSuccess" isMarkerVisible="true">
+        <dc:Bounds x="1850" y="83" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SwitchLayout" bpmnElement="Task_SwitchLayout">
+        <dc:Bounds x="1960" y="73" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ResetTracker" bpmnElement="Task_ResetTracker">
+        <dc:Bounds x="2150" y="73" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_UiaSelection" bpmnElement="Gateway_UiaSelection" isMarkerVisible="true">
+        <dc:Bounds x="1960" y="190" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_TransformUiaSelection" bpmnElement="Task_TransformUiaSelection">
+        <dc:Bounds x="2070" y="180" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_TypeSelection" bpmnElement="Task_TypeSelection">
+        <dc:Bounds x="2280" y="180" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_LastWord" bpmnElement="Gateway_LastWord" isMarkerVisible="true">
+        <dc:Bounds x="2070" y="320" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SelectLastWord" bpmnElement="Task_SelectLastWord">
+        <dc:Bounds x="2180" y="300" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ReplayOrType" bpmnElement="Task_ReplayOrType">
+        <dc:Bounds x="2390" y="300" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_UpdateTrackerAfterReplace" bpmnElement="Task_UpdateTrackerAfterReplace">
+        <dc:Bounds x="2600" y="300" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DoNothing" bpmnElement="Task_DoNothing">
+        <dc:Bounds x="2180" y="430" width="170" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Edge_Flow_Start_SingleInstance" bpmnElement="Flow_Start_SingleInstance">
+        <di:waypoint x="116" y="108" />
+        <di:waypoint x="150" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SingleInstance_AlreadyRunning" bpmnElement="Flow_SingleInstance_AlreadyRunning">
+        <di:waypoint x="175" y="133" />
+        <di:waypoint x="175" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SingleInstance_Startup" bpmnElement="Flow_SingleInstance_Startup">
+        <di:waypoint x="200" y="108" />
+        <di:waypoint x="240" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LoadSettings_InstallExtension" bpmnElement="Flow_LoadSettings_InstallExtension">
+        <di:waypoint x="370" y="108" />
+        <di:waypoint x="410" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_InstallExtension_DisableStickyKeys" bpmnElement="Flow_InstallExtension_DisableStickyKeys">
+        <di:waypoint x="580" y="108" />
+        <di:waypoint x="620" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_DisableStickyKeys_StartHooks" bpmnElement="Flow_DisableStickyKeys_StartHooks">
+        <di:waypoint x="790" y="108" />
+        <di:waypoint x="830" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_StartHooks_WaitEvents" bpmnElement="Flow_StartHooks_WaitEvents">
+        <di:waypoint x="1000" y="108" />
+        <di:waypoint x="1040" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_WaitEvents_EventType" bpmnElement="Flow_WaitEvents_EventType">
+        <di:waypoint x="1190" y="108" />
+        <di:waypoint x="1220" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Event_Input" bpmnElement="Flow_Event_Input">
+        <di:waypoint x="1245" y="133" />
+        <di:waypoint x="1245" y="245" />
+        <di:waypoint x="1350" y="245" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Event_CursorOrFocus" bpmnElement="Flow_Event_CursorOrFocus">
+        <di:waypoint x="1245" y="133" />
+        <di:waypoint x="1245" y="355" />
+        <di:waypoint x="1350" y="355" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Event_Hotkey" bpmnElement="Flow_Event_Hotkey">
+        <di:waypoint x="1270" y="108" />
+        <di:waypoint x="1350" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Event_Exit" bpmnElement="Flow_Event_Exit">
+        <di:waypoint x="1245" y="133" />
+        <di:waypoint x="1245" y="465" />
+        <di:waypoint x="1350" y="465" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_UpdateInput_WaitEvents" bpmnElement="Flow_UpdateInput_WaitEvents">
+        <di:waypoint x="1510" y="245" />
+        <di:waypoint x="1115" y="245" />
+        <di:waypoint x="1115" y="143" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Invalidate_WaitEvents" bpmnElement="Flow_Invalidate_WaitEvents">
+        <di:waypoint x="1510" y="355" />
+        <di:waypoint x="1115" y="355" />
+        <di:waypoint x="1115" y="143" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LockOperation_VsCodeGateway" bpmnElement="Flow_LockOperation_VsCodeGateway">
+        <di:waypoint x="1500" y="108" />
+        <di:waypoint x="1540" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_VsCode_SendBridge" bpmnElement="Flow_VsCode_SendBridge">
+        <di:waypoint x="1590" y="108" />
+        <di:waypoint x="1650" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_VsCode_UiaGateway" bpmnElement="Flow_VsCode_UiaGateway">
+        <di:waypoint x="1565" y="133" />
+        <di:waypoint x="1565" y="215" />
+        <di:waypoint x="1960" y="215" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SendBridge_BridgeSuccess" bpmnElement="Flow_SendBridge_BridgeSuccess">
+        <di:waypoint x="1810" y="108" />
+        <di:waypoint x="1850" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_BridgeSuccess_SwitchLayout" bpmnElement="Flow_BridgeSuccess_SwitchLayout">
+        <di:waypoint x="1900" y="108" />
+        <di:waypoint x="1960" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_BridgeFail_UiaGateway" bpmnElement="Flow_BridgeFail_UiaGateway">
+        <di:waypoint x="1875" y="133" />
+        <di:waypoint x="1875" y="215" />
+        <di:waypoint x="1960" y="215" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SwitchLayout_ResetTracker" bpmnElement="Flow_SwitchLayout_ResetTracker">
+        <di:waypoint x="2120" y="108" />
+        <di:waypoint x="2150" y="108" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ResetTracker_WaitEvents" bpmnElement="Flow_ResetTracker_WaitEvents">
+        <di:waypoint x="2310" y="108" />
+        <di:waypoint x="2310" y="30" />
+        <di:waypoint x="1115" y="30" />
+        <di:waypoint x="1115" y="73" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_UiaSelection_Transform" bpmnElement="Flow_UiaSelection_Transform">
+        <di:waypoint x="2010" y="215" />
+        <di:waypoint x="2070" y="215" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_UiaSelection_LastWord" bpmnElement="Flow_UiaSelection_LastWord">
+        <di:waypoint x="1985" y="240" />
+        <di:waypoint x="1985" y="345" />
+        <di:waypoint x="2070" y="345" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Transform_TypeSelection" bpmnElement="Flow_Transform_TypeSelection">
+        <di:waypoint x="2240" y="215" />
+        <di:waypoint x="2280" y="215" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_TypeSelection_ResetTracker" bpmnElement="Flow_TypeSelection_ResetTracker">
+        <di:waypoint x="2450" y="215" />
+        <di:waypoint x="2230" y="215" />
+        <di:waypoint x="2230" y="143" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LastWord_Select" bpmnElement="Flow_LastWord_Select">
+        <di:waypoint x="2120" y="345" />
+        <di:waypoint x="2180" y="345" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LastWord_DoNothing" bpmnElement="Flow_LastWord_DoNothing">
+        <di:waypoint x="2095" y="370" />
+        <di:waypoint x="2095" y="465" />
+        <di:waypoint x="2180" y="465" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SelectLastWord_Replay" bpmnElement="Flow_SelectLastWord_Replay">
+        <di:waypoint x="2350" y="335" />
+        <di:waypoint x="2390" y="335" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Replay_UpdateTracker" bpmnElement="Flow_Replay_UpdateTracker">
+        <di:waypoint x="2560" y="335" />
+        <di:waypoint x="2600" y="335" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_UpdateTracker_WaitEvents" bpmnElement="Flow_UpdateTracker_WaitEvents">
+        <di:waypoint x="2770" y="335" />
+        <di:waypoint x="2770" y="560" />
+        <di:waypoint x="1115" y="560" />
+        <di:waypoint x="1115" y="143" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_DoNothing_WaitEvents" bpmnElement="Flow_DoNothing_WaitEvents">
+        <di:waypoint x="2350" y="465" />
+        <di:waypoint x="2350" y="560" />
+        <di:waypoint x="1115" y="560" />
+        <di:waypoint x="1115" y="143" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Dispose_End" bpmnElement="Flow_Dispose_End">
+        <di:waypoint x="1510" y="465" />
+        <di:waypoint x="1560" y="465" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

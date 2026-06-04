@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Общие настройки компиляции для всех C# проектов решения. -->
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Консольный тестовый harness без внешних NuGet-зависимостей. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Тесты проверяют только core-логику, поэтому зависят от LayoutSwitcher.Core. -->
+    <ProjectReference Include="..\..\src\LayoutSwitcher.Core\LayoutSwitcher.Core.csproj" />
+  </ItemGroup>
+</Project>
